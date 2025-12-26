@@ -1,0 +1,32 @@
+
+pipeline {
+  agent any
+  environment {
+    AWS_REGION = 'us-east-1'
+    ECR_REPO = 'sample-microservice'
+  }
+  stages {
+    stage('Checkout') {
+      steps { checkout scm }
+    }
+    stage('Build Image') {
+      steps {
+        sh 'docker build -t $ECR_REPO:latest .'
+      }
+    }
+    stage('Push to ECR') {
+      steps {
+        sh '''
+        aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin <ACCOUNT_ID>.dkr.ecr.$AWS_REGION.amazonaws.com
+        docker tag $ECR_REPO:latest <ACCOUNT_ID>.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPO:latest
+        docker push <ACCOUNT_ID>.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPO:latest
+        '''
+      }
+    }
+    stage('Deploy') {
+      steps {
+        sh 'bash deploy.sh sample-app 8080'
+      }
+    }
+  }
+}

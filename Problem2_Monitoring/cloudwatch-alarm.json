@@ -1,0 +1,12 @@
+
+{
+  "AlarmName": "Microservice-Down",
+  "MetricName": "StatusCheckFailed",
+  "Namespace": "AWS/EC2",
+  "Statistic": "Maximum",
+  "Period": 60,
+  "EvaluationPeriods": 1,
+  "Threshold": 1,
+  "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+  "AlarmActions": ["arn:aws:sns:us-east-1:<ACCOUNT_ID>:NotifyMe"]
+}

@@ -1,0 +1,70 @@
+pipeline {
+    agent any
+    
+    parameters {
+        string(name: 'APP_PORT', defaultValue: '8080', description: 'Application port')
+        string(name: 'MOUNT_PATH', defaultValue: '/app/data', description: 'Volume mount path')
+        choice(name: 'ENVIRONMENT', choices: ['dev', 'staging', 'prod'], description: 'Deployment environment')
+    }
+    
+    environment {
+        AWS_ACCOUNT_ID = 'YOUR_ACCOUNT_ID'
+        AWS_REGION = 'us-east-1'
+        ECR_REPO = 'technical-test-repo'
+        DOCKER_IMAGE = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPO}:${BUILD_NUMBER}"
+    }
+    
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+        
+        stage('Build') {
+            steps {
+                sh 'mvn clean package'
+            }
+        }
+        
+        stage('Build Docker Image') {
+            steps {
+                script {
+                    sh """
+                        docker build \
+                        --build-arg APP_PORT=${params.APP_PORT} \
+                        -t ${DOCKER_IMAGE} .
+                    """
+                }
+            }
+        }
+        
+        stage('Push to ECR') {
+            steps {
+                script {
+                    sh """
+                        aws ecr get-login-password --region ${AWS_REGION} | \
+                        docker login --username AWS --password-stdin ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
+                        
+                        # Create ECR repo if not exists
+                        aws ecr describe-repositories --repository-names ${ECR_REPO} || \
+                        aws ecr create-repository --repository-name ${ECR_REPO} --region ${AWS_REGION}
+                        
+                        docker push ${DOCKER_IMAGE}
+                    """
+                }
+            }
+        }
+        
+        stage('Deploy') {
+            steps {
+                script {
+                    sh """
+                        # Deployment script
+                        ./deploy.sh ${params.ENVIRONMENT} ${params.APP_PORT} ${params.MOUNT_PATH}
+                    """
+                }
+            }
+        }
+    }
+}
